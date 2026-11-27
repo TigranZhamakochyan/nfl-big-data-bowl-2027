@@ -1,0 +1,30 @@
+# Raw competition data (Kaggle rules forbid redistribution; ~2.2 GB)
+data/
+*.csv
+*.parquet
+*.zip
+
+# Environment and secrets
+.venv/
+venv/
+.env
+.env.*
+kaggle.json
+*.pem
+*.key
+
+# Duplicates and scratch
+work_backup.ipynb
+*_backup.ipynb
+kaggle_submission/figures/
+kaggle_submission/description.html
+kaggle_submission/description.md
+kaggle_submission/HOW_TO_PASTE.txt
+
+# Python / Jupyter / OS cruft
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,129 @@
+<!doctype html><html><head><meta charset='utf-8'><title>Writeup</title></head><body>
+<h2>Why this matters</h2>
+<p>A few hundredths of a second in the 40 move players up and down draft boards. With every Combine drill now tracked at 10 Hz, we can ask a sharper question than &quot;who ran fastest?&quot;: <strong>which Combine numbers can be trusted, and what do they actually buy on Sundays?</strong></p>
+<p>We linked 463,000 frames of Combine tracking (510 players, 2023–2025 draft classes) to 22.6 million frames of game tracking and these players' NFL snaps. Three findings:</p>
+<ol>
+<li><strong>Headline: expected-YAC models over-credit fast receivers.</strong> A fast 40 barely changes what a wide receiver does after the catch, but standard expected-YAC (xYAC) models expect more from him. So &quot;YAC over expected&quot; quietly penalizes speed. We show where the bias lives and offer a speed-neutral fix that re-ranks receivers.</li>
+<li><strong>A trust score for every Combine number.</strong> From players' repeat attempts we measure how repeatable each tracking metric is and how many tries it would take to believe it. Top speed is nearly perfect; most braking and cutting numbers are noise.</li>
+<li><strong>The skills that matter most are real but invisible to the drills.</strong> Getting open (WRs) and breaking on the throw (DBs) are stable NFL skills, yet no Combine drill metric captures them.</li>
+</ol>
+<h2>1. Headline: expected-YAC models over-credit fast receivers</h2>
+<p><strong>Setup.</strong> For every regular-season WR catch we have actual yards after catch (YAC), the provided expected YAC (xYAC), and &quot;YAC over expected&quot; (actual minus expected). From the Combine tracking we take each receiver's <strong>40 top speed</strong>, his peak speed during the 40. It's measured far more reliably than the 40 time itself (Section 2).</p>
+<p>Faster receivers gain <strong>no more actual YAC</strong> than slower ones (Spearman ρ = −0.08 across 48 WRs with 10+ tracked catches). But the xYAC model <strong>expects more</strong> from them (ρ = +0.24). The result is a strong penalty on YAC over expected (ρ = −0.56).</p>
+<p>[INSERT FIGURE 1: fig1_headline.png]
+<em>Figure 1. Each dot is a WR (size = catches). Actual YAC is flat across 40 top speed, expected YAC rises, so YAC over expected falls.</em></p>
+<p><strong>Is it real?</strong> It surfaced in a blind scan of 20 Combine features × 5 NFL outcomes (97 tests). To guard against luck we used a <strong>permutation test</strong>: shuffle outcomes between players 2,000 times, record the strongest correlation that appears by chance each time, and compare. Chance alone produced |ρ| up to 0.46. This result beat 99.3% of the shuffles (adjusted p = 0.007), and it holds after controlling for draft pick (partial ρ = −0.60). At the catch level (2,857 catches, 69 WRs, standard errors clustered by player), the penalty is <strong>−0.26 to −0.32 yards per catch per standard deviation of top speed</strong>. That figure barely moves when we add catch depth, route type, slot vs. outside alignment, body weight, and draft pick (p &lt; 0.01 in every specification).</p>
+<table>
+<thead>
+<tr>
+<th>Check (players)</th>
+<th>Original xYAC</th>
+<th>Recalibrated xYAC</th>
+<th>xYAC + our tracking features</th>
+<th>Own model, no xYAC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2023 season (17)</td>
+<td>−0.51</td>
+<td>−0.61</td>
+<td>−0.61</td>
+<td>−0.37</td>
+</tr>
+<tr>
+<td>2024 season (35)</td>
+<td>−0.36</td>
+<td>−0.35</td>
+<td>−0.31</td>
+<td>−0.10</td>
+</tr>
+<tr>
+<td>2025 season (42)</td>
+<td>−0.29</td>
+<td>−0.30</td>
+<td>−0.28</td>
+<td>0.00</td>
+</tr>
+<tr>
+<td>All catches (53)</td>
+<td>−0.47</td>
+<td>−0.48</td>
+<td>−0.46</td>
+<td>−0.08</td>
+</tr>
+<tr>
+<td>Without top-2% YAC breakaways (53)</td>
+<td>−0.53</td>
+<td>−0.56</td>
+<td>−0.54</td>
+<td>−0.07</td>
+</tr>
+<tr>
+<td>Only catches with defender contact (44)</td>
+<td>−0.52</td>
+<td>−0.53</td>
+<td>−0.51</td>
+<td>−0.24</td>
+</tr>
+</tbody>
+</table>
+<p><em>Table 1. Correlation of 40 top speed with YAC over expected under each model (WRs with 8+ catches in the sample). The penalty holds in every season and subsample, but almost disappears when the original xYAC is removed.</em></p>
+<p><strong>Where does the bias come from?</strong> We used each receiver's own game tracking to break the catch into pieces (Figure 2, left):</p>
+<ul>
+<li><strong>Speed at the catch is <em>not</em> over-credited.</strong> Every extra yd/s at the moment of the catch adds 0.61 yards to xYAC and 0.72 yards to actual YAC, so the model is, if anything, cautious here.</li>
+<li><strong>A fast 40 barely changes the catch itself:</strong> speed at the catch (ρ = 0.12), separation at the throw (0.00), catch depth (0.15), yards before contact (0.10). Fast receivers gain somewhat <em>fewer</em> yards after contact (−0.26).</li>
+<li><strong>The penalty survives every fix except removing the original xYAC</strong> (Figure 2, right). Recalibrating it, or adding our tracking features to it, leaves ρ ≈ −0.55. A model built without it, from catch speed, separation, depth, route and alignment and cross-validated by player, shows almost no penalty (−0.14).</li>
+</ul>
+<p>[INSERT FIGURE 2: fig2_where_bias_lives.png]
+<em>Figure 2. Left: how 40 top speed relates to each part of a catch. Right: the speed penalty under four expected-YAC models. Only a model that never sees the original xYAC removes it.</em></p>
+<p>So the bias lives <em>inside</em> the original xYAC, in information we can't see. Our best explanation, which we can't test here because defenders aren't tracked in this dataset: the model sees <strong>more open field</strong> in front of fast receivers (deeper alignments, softer cushions) and expects them to use it. They don't.</p>
+<p><strong>What to do about it: speed-neutral YAC.</strong> Our own model is less accurate (R² 0.25 vs 0.56) because it can't see defenders, so we don't propose replacing xYAC. We keep its accuracy and remove the speed penalty instead: compare each receiver's YAC over expected with receivers of the <strong>same 40 top speed</strong> (a catch-weighted fit; the raw penalty is about 0.57 yards per catch for every extra mph). This changes evaluations (Figure 3). Fast receivers such as <strong>Adonai Mitchell</strong> (18th → 7th of 40 WRs with 20+ catches) and <strong>Troy Franklin</strong> (21st → 11th) move up. Slower ones who looked like YAC specialists, such as <strong>Keon Coleman</strong> (7th → 18th) and <strong>Pat Bryant</strong> (6th → 17th), move down.</p>
+<p>[INSERT FIGURE 3: fig3_rerank.png]
+<em>Figure 3. Rank by YAC over expected, before and after holding 40 top speed constant (40 WRs with 20+ catches). The four biggest risers and fallers are highlighted.</em></p>
+<p><strong>Actionable takeaways</strong></p>
+<ul>
+<li><strong>Evaluators:</strong> don't pay for 40 speed expecting yards after the catch. Faster WRs gain no more YAC.</li>
+<li><strong>Analysts:</strong> if you grade receivers with YAC over expected, check it against speed. As-is, it under-rates fast receivers by about a third of a yard per catch per standard deviation of speed.</li>
+<li><strong>Model builders:</strong> audit xYAC for player-trait bias. An unbiased model should leave its residuals uncorrelated with traits it never meant to reward.</li>
+</ul>
+<h2>2. A trust score for every Combine number</h2>
+<p>Most players ran the 40 twice, and many ran position drills twice. That allows a simple test of <strong>reliability</strong>: compute the same number from attempt 1 and attempt 2, then correlate them across players. A number with one-try reliability <em>r</em> needs about 4(1 − <em>r</em>)/<em>r</em> attempts before its average reaches 0.8, a common bar for decisions about individuals (Spearman-Brown formula). First, we checked that the tracking measures what we think it measures: the tracked 40 time matches the official 40 at r = 0.90 (411 players).</p>
+<p>[INSERT FIGURE 4: fig4_trust_scores.png]
+<em>Figure 4. Trust scores. The bar shows how many tries each number needs to reach 0.8 reliability (log scale). Grades: A ≥ 0.8, B 0.6–0.8, C 0.4–0.6, D &lt; 0.4 one-try correlation.</em></p>
+<ul>
+<li><strong>A grade:</strong> 40 top speed (r = 0.99, 375 players), the DB backpedal-and-transition drill time (0.91), and the tracked 40 time (0.82).</li>
+<li><strong>B:</strong> DB backpedal braking, gauntlet braking and top speed, 3-cone time (about 2 tries).</li>
+<li><strong>C/D:</strong> nearly every <em>braking</em>, <em>acceleration</em> and <em>launch</em> number in position drills. WR braking into route cuts has r = 0.17 and would need about <strong>20 tries</strong>. One Combine gives 1–2.</li>
+</ul>
+<p><strong>The 40 time vs 40 top speed.</strong> Pooled across positions, both look excellent. But scouts compare players <strong>within</strong> a position, and there the picture changes (Figure 5). Top speed stays near-perfect (0.89–0.98) in every group. The tracked 40 <em>time</em> drops to 0.18 for WRs, 0.38 for DBs and 0.33 for TEs. Within a group of similar athletes, the try-to-try noise of the start is as big as the real differences between players.</p>
+<p>[INSERT FIGURE 5: fig5_forty_within_position.png]
+<em>Figure 5. Attempt-to-attempt reliability within each position group.</em></p>
+<p><strong>Actionable:</strong> report 40 <strong>top speed</strong> alongside the 40 time, especially for skill positions. Treat single-rep braking and agility numbers from position drills as <strong>noise unless repeated</strong>; the trust score says how many repeats a drill needs.</p>
+<p>Caveat: our tracked time starts a moment after the player's first movement, so official laser and hand timing may be more repeatable than ours. Top speed doesn't depend on the start at all.</p>
+<h2>3. Real skills the drills can't see</h2>
+<p>The hope for Combine tracking is that position drills reveal the movement skills that win games. For the two positions with the richest drill data, the honest answer is <strong>no</strong>:</p>
+<ul>
+<li><strong>WRs: getting open.</strong> For 29,561 routes we measured <em>separation over expected</em> (separation at the throw minus the average for that route type). It's a stable skill: a receiver's separation in odd-numbered games predicts his even-numbered games (reliability 0.84). But no Combine tracking feature predicts it (best |ρ| = 0.26, below the luck line). How hard and how fast a player cuts in route drills doesn't even match how he cuts on real hitches, ins and outs (|r| ≤ 0.19 across 10,282 game routes).</li>
+<li><strong>DBs: breaking on the throw.</strong> The DB backpedal drill is the most reliable position drill at the Combine. We measured the game version directly, a DB's acceleration in the first half-second after each throw, across 34,342 coverage snaps. It's a stable trait (reliability 0.68). The drill's correlation with it: 0.12.</li>
+</ul>
+<p>[INSERT FIGURE 6: fig6_skills_vs_drills.png]
+<em>Figure 6. Blue: how stable each NFL skill is. Orange: the strongest correlation any Combine drill metric has with it.</em></p>
+<p>Across all ~410 players with a 40, faster players do earn more snaps (ρ ≈ 0.16–0.19, survives the permutation guard). But <strong>nothing we measured predicts snaps beyond what draft position already predicts.</strong> Teams already price in what the Combine shows. Our one borderline lead, a WR's average braking across all route reps (ρ = 0.35 with snaps beyond draft slot), was present in two draft classes but absent in the third, so we report it only as a hypothesis.</p>
+<p><strong>Actionable:</strong> a drill that measures one thing reliably (the backpedal) doesn't automatically measure the football skill it imitates. Teams should validate drills against <strong>in-game tracking of the same movement</strong>, as we did, before giving them weight.</p>
+<h2>Methods in brief</h2>
+<ul>
+<li><strong>Tracking features:</strong> speed, signed acceleration (the provided acceleration is unsigned), braking, launch, and turn detection (velocity-direction change over ±0.3 s), windowed by snap, throw, catch, first-contact and tackle events. Tracked YAC matches official YAC at r = 0.98.</li>
+<li><strong>False-positive guards:</strong> max-statistic permutation tests (2,000 shuffles) on every scan, partial correlations controlling for draft pick, replication by season and draft class, and player-grouped cross-validation.</li>
+<li><strong>Reliability:</strong> attempt-to-attempt and split-half correlations, with Spearman-Brown projections.</li>
+</ul>
+<h2>Limitations</h2>
+<ul>
+<li><strong>No defenders in the tracking.</strong> Game tracking covers only the competition's ~500 players, so we can't measure the open field around a catch. That's why our explanation of the xYAC bias is a hypothesis.</li>
+<li><strong>Small samples.</strong> 48–69 WRs per test; individual ranks in Figure 3 rest on 20–150 catches and should be read loosely. The YAC finding did <strong>not</strong> replicate for 21 tight ends (ρ = +0.28), so it may be WR-specific.</li>
+<li><strong>Short careers.</strong> The 2025 class has one season, which limits career outcomes.</li>
+<li><strong>Tracked timing.</strong> Our 40 time starts slightly after first movement (see Section 2).</li>
+</ul>
+<h2>Appendix</h2>
+<p>All code, from raw CSVs to every number and figure here, is in the attached public notebook (<code>work.ipynb</code>), which runs end to end. Parts 1–8 build the features and scans, Parts 9–10 the YAC analysis and trust scores, and Part 11 regenerates these figures.</p>
+</body></html>
